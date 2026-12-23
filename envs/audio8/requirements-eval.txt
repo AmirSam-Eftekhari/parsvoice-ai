@@ -1,0 +1,3 @@
+# Evaluation tools (separate environment; they never ship). Licenses: see docs/LICENSE_AUDIT.md.
+# Pin exact versions + model revisions after the licence review is complete.
+speechbrain==1.1.2  # DISABLED in code until the ECAPA/VoxCeleb review is complete (eval/tools.py)

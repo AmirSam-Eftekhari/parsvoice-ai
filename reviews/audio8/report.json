@@ -1,0 +1,155 @@
+{
+  "repo": "ArminRahimi/Audio8-TTS-Persian",
+  "revision": "ef86d9470f4615245609c00e42a2d4e3ad95f74a",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "sha256": "b24c8f4ab5a0eada062b5f37682933780e778d3635baa70e9c2205d08d4997a2",
+      "bytes": 2171
+    },
+    {
+      "path": "codec.pth",
+      "sha256": "c310505aa11fe2f6cc63b8d3130dc7e77e73227774f5c62575769b1f47a8d048",
+      "bytes": 1349857559
+    },
+    {
+      "path": "config.json",
+      "sha256": "92e19f10edb6c79ef2ccf4aebe218baa2c12743d648d75238041eca39439f8d3",
+      "bytes": 1459
+    },
+    {
+      "path": "configuration_arktts.py",
+      "sha256": "27fa4fd4073ef1983a48919a4562300cace84687335035a9b9a077966e1ac04e",
+      "bytes": 4554
+    },
+    {
+      "path": "generation_config.json",
+      "sha256": "bbb0b0059d787345929a56f60d284c1a03ea2f4bca7c405d713eed20eb74658a",
+      "bytes": 190
+    },
+    {
+      "path": "model.safetensors",
+      "sha256": "e0540b75b39171ace3942ddca063a0c8881a66da97ce3eecae1a5bd4aa55fa4c",
+      "bytes": 1202342528
+    },
+    {
+      "path": "modeling_arktts.py",
+      "sha256": "b320b6c875e6a57afb9745cc98fc72c116d9df6b3bf20d092a5ad3095026911f",
+      "bytes": 34737
+    },
+    {
+      "path": "modeling_arktts_codec.py",
+      "sha256": "e1d6b0e1ef1e9ad303dc01d45d86229cf7f2e98d06a7b426234a7e4d7e3ede68",
+      "bytes": 19838
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "93275c26190983f4ca7c70f0c2acb8fa6e9fe597d079e6f69906c7caed7138be",
+      "bytes": 1005
+    },
+    {
+      "path": "preprocessor_config.json",
+      "sha256": "e626df9aa1cbe25c4e0999a470c6598d58f172169a5488357b594795d85b5208",
+      "bytes": 254
+    },
+    {
+      "path": "processing_arktts.py",
+      "sha256": "eba6ecb6b7f0e221bcd19c5e3fe5978e677faf6b362912ff4febc08c3dc7f9df",
+      "bytes": 11185
+    },
+    {
+      "path": "processor_config.json",
+      "sha256": "4df1f6d2a8ca9d1976b75378847a9de6c3d4db6e34240788b7b9ffa053c00aa2",
+      "bytes": 207
+    },
+    {
+      "path": "README.md",
+      "sha256": "6e5382d9b514f61be61984b15f9bd9d5b3709ac7472077672f2bf4a7e4c9bdd1",
+      "bytes": 6515
+    },
+    {
+      "path": "samples\\base_s01.wav",
+      "sha256": "a1c8b99dafc63ce2d21585d7037ad175cfedc8a3960c5dd810b5879b88d6348b",
+      "bytes": 589868
+    },
+    {
+      "path": "samples\\base_s02.wav",
+      "sha256": "f07c28dd7dc12ce7654ce0a2e378010bf87479b723030d756baaa8d346dcbefa",
+      "bytes": 413740
+    },
+    {
+      "path": "samples\\clone_s01.wav",
+      "sha256": "2c0a57a73d46a9b311a4989768f9d92386656689a83e798f68bd4e8aad5ac7e0",
+      "bytes": 573484
+    },
+    {
+      "path": "samples\\ft_s01.wav",
+      "sha256": "c24aa9699a2f443696575374bacbef5618824e709a962d6c78ae37168794e35a",
+      "bytes": 438316
+    },
+    {
+      "path": "samples\\ft_s02.wav",
+      "sha256": "20dc6c04c37ac079dc51c57dcd1793581a4846165133842c5bbad9a1d68a242f",
+      "bytes": 479276
+    },
+    {
+      "path": "samples\\ft_s03.wav",
+      "sha256": "4490b1a5648558397e9f5ca59e286e8d8ffe488ac0be997424830ca3578fc11b",
+      "bytes": 348204
+    },
+    {
+      "path": "samples\\progress_step0300.wav",
+      "sha256": "d1705042391e58e05ee36724d8cdbb5f01750afc24be37f72ccbd6675ff613c9",
+      "bytes": 487468
+    },
+    {
+      "path": "samples\\progress_step0600.wav",
+      "sha256": "bbf688d4e113f378455fbceea5f3a87766dff124f4ea637cc913acd226db99c8",
+      "bytes": 417836
+    },
+    {
+      "path": "samples\\progress_step0900.wav",
+      "sha256": "c8dfb2382c9a0bdcbd2f12f72f8bc89e5e5701c44e19b73798fd51e7fe0049d2",
+      "bytes": 454700
+    },
+    {
+      "path": "samples\\progress_step1200.wav",
+      "sha256": "bd080e28099122e046f5bfc25beabb635b468484550eb5afd94b16a5f09abd17",
+      "bytes": 454700
+    },
+    {
+      "path": "samples\\README.md",
+      "sha256": "b6dd2e536aedf6faaeeac57f94ff17bf80f97334b4fbe6e95c119a059445a932",
+      "bytes": 709
+    },
+    {
+      "path": "special_tokens_map.json",
+      "sha256": "c2ff18fde6e43b7408435bc8ed079af74531befba549358a97cbc59ce606bc6b",
+      "bytes": 101864
+    },
+    {
+      "path": "tokenizer.json",
+      "sha256": "f24e08099d45a8adf3f52f5f0b03276e433bb9d689bb15fcbcc48ce58744588b",
+      "bytes": 12217872
+    },
+    {
+      "path": "tokenizer_config.json",
+      "sha256": "b8d149343ae425b0da67e6708686aceb51be7815d9792f265fc12ff04d5e9856",
+      "bytes": 860832
+    }
+  ],
+  "findings": [
+    {
+      "file": "modeling_arktts.py",
+      "line": 768,
+      "kind": "call",
+      "name": "torch.load",
+      "reason": "pickle-based load (check weights_only)"
+    }
+  ],
+  "auto_map": {
+    "AutoConfig": "configuration_arktts.ArkttsConfig",
+    "AutoModel": "modeling_arktts.ArkttsModel",
+    "AutoModelForCausalLM": "modeling_arktts.ArkttsModel"
+  }
+}

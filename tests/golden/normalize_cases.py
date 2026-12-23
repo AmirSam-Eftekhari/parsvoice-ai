@@ -1,0 +1,71 @@
+"""Golden cases: (id, input, expected). Expected strings are the hand-written
+specification of correct output, not snapshots of whatever the code emitted."""
+Z = "\u200c"  # ZWNJ
+
+CASES = [
+    # --- cardinals / digits ---
+    ("zero", "۰", "صفر."),
+    ("small", "5", "پنج."),
+    ("twenty_one", "21", "بیست و یک."),
+    ("hundred", "100", "صد."),
+    ("thousand_no_yek", "1000", "هزار."),
+    ("year_2026", "2026", "دو هزار و بیست و شش."),
+    ("persian_digits", "۱۲۳", "صد و بیست و سه."),
+    ("arabic_indic_digits", "٤٥", "چهل و پنج."),
+    ("separators", "1,234,567", "یک میلیون و دویست و سی و چهار هزار و پانصد و شصت و هفت."),
+    ("million_has_yek", "1000000", "یک میلیون."),
+    ("decimal", "3.14", "سه ممیز چهارده صدم."),
+    ("decimal_zero_int", "0.5", "صفر ممیز پنج دهم."),
+    ("negative", "-3", "منفی سه."),
+    ("range", "5-10", "پنج تا ده."),
+    ("percent", "50%", "پنجاه درصد."),
+    ("percent_arabic_sign", "۲۰٪", "بیست درصد."),
+    ("decimal_percent", "12.5%", "دوازده ممیز پنج دهم درصد."),
+    ("dollar_prefix", "$5", "پنج دلار."),
+    ("euro_suffix", "10€", "ده یورو."),
+    ("leading_zeros", "007", "صفر صفر هفت."),
+    ("number_in_sentence", "من ۲ کتاب دارم", "من دو کتاب دارم."),
+    # --- dates ---
+    ("jalali_numeric", "1405/03/15", "پانزدهم خرداد هزار و چهارصد و پنج."),
+    ("jalali_first", "۱۴۰۵/۰۱/۰۱", "یکم فروردین هزار و چهارصد و پنج."),
+    ("gregorian_iso", "2026-12-15", "پانزدهم دسامبر دو هزار و بیست و شش."),
+    ("textual_with_year", "15 خرداد 1405", "پانزدهم خرداد هزار و چهارصد و پنج."),
+    ("ordinal_30", "۳۰ بهمن", f"سی{Z}ام بهمن."),
+    ("ordinal_23", "23 مهر", "بیست و سوم مهر."),
+    ("ordinal_3", "3 آبان", "سوم آبان."),
+    # --- times ---
+    ("time_full_hour", "ساعت 8:00", "ساعت هشت."),
+    ("time_minutes", "ساعت 14:30", "ساعت چهارده و سی دقیقه."),
+    ("time_adds_word", "جلسه 9:05", "جلسه ساعت نه و پنج دقیقه."),
+    # --- phone ---
+    ("mobile", "09121234567", "صفر نه یک دو یک دو سه چهار پنج شش هفت."),
+    ("landline", "021-12345678", "صفر دو یک یک دو سه چهار پنج شش هفت هشت."),
+    # --- orthography ---
+    ("mi_prefix", "می رود", f"می{Z}رود."),
+    ("nemi_prefix", "نمی دانم", f"نمی{Z}دانم."),
+    ("plural_ha", "کتاب ها", f"کتاب{Z}ها."),
+    ("may_month_rewritten", "ماه می 2024", "ماه مه دو هزار و بیست و چهار."),
+    ("may_day_month", "10 می 2024", "دهم مه دو هزار و بیست و چهار."),
+    ("arabic_letters", "كتاب يك", "کتاب یک."),
+    ("harakat_stripped", "كِتاب", "کتاب."),
+    # --- punctuation ---
+    ("excl_collapse", "سلام!!!", "سلام!"),
+    ("qmark_collapse", "چطوری؟؟؟", "چطوری؟"),
+    ("latin_punct_to_persian", "سلام, خوبی?", "سلام، خوبی؟"),
+    ("ellipsis", "صبر کن...", "صبر کن…"),
+    ("quotes_removed", "او گفت «سلام»", "او گفت سلام."),
+    ("parentheses", "(توضیح) متن", "توضیح، متن."),
+    ("terminal_added", "سلام", "سلام."),
+    ("emoji_removed", "سلام 😀", "سلام."),
+    ("markdown_removed", "**مهم** است", "مهم است."),
+    ("newline_to_sentence", "سطر اول\nسطر دوم", "سطر اول. سطر دوم."),
+    ("spaced_dash", "الف - ب", "الف، ب."),
+    ("ampersand", "من & تو", "من و تو."),
+    # --- mixed Persian/English ---
+    ("acronym_gpu", "من از GPU استفاده می کنم", f"من از جی پی یو استفاده می{Z}کنم."),
+    ("lexicon_python", "Python", "پایتون."),
+    ("acronym_ai", "AI", "ای آی."),
+    ("acronym_spelled", "NASA", "ان ای اس ای."),
+    ("brand_plus_number", "iPhone 15", "آیفون پانزده."),
+    ("letters_digits_split", "GPT4", "جی پی تی چهار."),
+]

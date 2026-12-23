@@ -1,0 +1,9 @@
+    def _codec_path(self) -> str:
+        source = str(getattr(self.config, "_name_or_path", ""))
+        local = Path(source)
+        if local.is_dir() and (local / self.config.codec_filename).is_file():
+            return str(local / self.config.codec_filename)
+        resolved = cached_file(source, self.config.codec_filename)
+        if resolved is None:
+            raise FileNotFoundError(f"Could not resolve {self.config.codec_filename} from {source}")
+        return resolved

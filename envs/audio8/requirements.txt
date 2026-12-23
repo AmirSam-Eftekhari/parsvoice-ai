@@ -1,0 +1,13 @@
+# Isolated environment for the EXPERIMENTAL Audio8 adapter (Audio8 requires transformers>=4.57,<5).
+# Resolved with `pip install --dry-run` on 2026-12-16 (nothing was installed to obtain these pins).
+# torch is intentionally NOT pinned here: install the build matching your NVIDIA driver, then run
+#   python scripts/check_hardware.py   (must report arch_supported=true for sm_120 and pass the smoke matmul)
+# and record the result with scripts/make_lock.py.
+transformers==4.57.6
+huggingface_hub==0.36.2
+tokenizers==0.22.2
+safetensors==0.8.0
+accelerate==1.16.0
+numpy==2.5.5
+soundfile==0.14.0
+tqdm==4.70.2
