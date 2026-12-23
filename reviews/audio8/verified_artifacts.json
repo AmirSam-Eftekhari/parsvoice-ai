@@ -1,0 +1,51 @@
+{
+  "repo": "ArminRahimi/Audio8-TTS-Persian",
+  "revision": "ef86d9470f4615245609c00e42a2d4e3ad95f74a",
+  "verification_source": "Hugging Face model_info at exact pinned revision",
+  "verified_at_utc": "2026-12-23T08:46:30.049824+00:00",
+  "artifacts": {
+    "codec.pth": {
+      "bytes": 1349857559,
+      "sha256": "c310505aa11fe2f6cc63b8d3130dc7e77e73227774f5c62575769b1f47a8d048",
+      "local_sha256_match": true
+    },
+    "model.safetensors": {
+      "bytes": 1202342528,
+      "sha256": "e0540b75b39171ace3942ddca063a0c8881a66da97ce3eecae1a5bd4aa55fa4c",
+      "local_sha256_match": true
+    },
+    "tokenizer.json": {
+      "bytes": 12217872,
+      "sha256": "f24e08099d45a8adf3f52f5f0b03276e433bb9d689bb15fcbcc48ce58744588b",
+      "local_sha256_match": true
+    }
+  },
+  "json_size_checks": {
+    "config.json": {
+      "bytes": 1459,
+      "size_match": true
+    },
+    "generation_config.json": {
+      "bytes": 190,
+      "size_match": true
+    },
+    "preprocessor_config.json": {
+      "bytes": 254,
+      "size_match": true
+    },
+    "processor_config.json": {
+      "bytes": 207,
+      "size_match": true
+    },
+    "special_tokens_map.json": {
+      "bytes": 101864,
+      "size_match": true
+    },
+    "tokenizer_config.json": {
+      "bytes": 860832,
+      "size_match": true
+    }
+  },
+  "scope_note": "JSON files were checked by size only, not SHA-256. Artifact hashes were compared against Hugging Face LFS SHA-256 metadata.",
+  "human_remote_code_review_complete": false
+}
