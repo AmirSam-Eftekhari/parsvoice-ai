@@ -2,7 +2,7 @@
   "repo": "ArminRahimi/Audio8-TTS-Persian",
   "revision": "ef86d9470f4615245609c00e42a2d4e3ad95f74a",
   "verification_source": "Hugging Face model_info at exact pinned revision",
-  "verified_at_utc": "2026-12-23T08:46:30.049824+00:00",
+  "verified_at_utc": "2026-12-23T08:48:47.123293+00:00",
   "artifacts": {
     "codec.pth": {
       "bytes": 1349857559,
@@ -20,32 +20,38 @@
       "local_sha256_match": true
     }
   },
-  "json_size_checks": {
+  "scope_note": "SHA-256 hashes of model artifacts and JSON files were compared against Hugging Face metadata or content retrieved from the exact pinned revision. This verifies file-content correspondence, not code safety or repository authenticity.",
+  "human_remote_code_review_complete": false,
+  "json_integrity_checks": {
     "config.json": {
       "bytes": 1459,
-      "size_match": true
+      "sha256": "92e19f10edb6c79ef2ccf4aebe218baa2c12743d648d75238041eca39439f8d3",
+      "local_sha256_match": true
     },
     "generation_config.json": {
       "bytes": 190,
-      "size_match": true
+      "sha256": "bbb0b0059d787345929a56f60d284c1a03ea2f4bca7c405d713eed20eb74658a",
+      "local_sha256_match": true
     },
     "preprocessor_config.json": {
       "bytes": 254,
-      "size_match": true
+      "sha256": "e626df9aa1cbe25c4e0999a470c6598d58f172169a5488357b594795d85b5208",
+      "local_sha256_match": true
     },
     "processor_config.json": {
       "bytes": 207,
-      "size_match": true
+      "sha256": "4df1f6d2a8ca9d1976b75378847a9de6c3d4db6e34240788b7b9ffa053c00aa2",
+      "local_sha256_match": true
     },
     "special_tokens_map.json": {
       "bytes": 101864,
-      "size_match": true
+      "sha256": "c2ff18fde6e43b7408435bc8ed079af74531befba549358a97cbc59ce606bc6b",
+      "local_sha256_match": true
     },
     "tokenizer_config.json": {
       "bytes": 860832,
-      "size_match": true
+      "sha256": "b8d149343ae425b0da67e6708686aceb51be7815d9792f265fc12ff04d5e9856",
+      "local_sha256_match": true
     }
-  },
-  "scope_note": "JSON files were checked by size only, not SHA-256. Artifact hashes were compared against Hugging Face LFS SHA-256 metadata.",
-  "human_remote_code_review_complete": false
+  }
 }
