@@ -408,7 +408,7 @@ class TransformersBackend:
     sha256 values recorded by scripts/review_remote_code.py.
     """
 
-    def __init__(self, revisions: Revisions, device: str = "cuda", local_files_only: bool = False,
+    def __init__(self, revisions: Revisions, device: str = "cuda", local_files_only: bool = True,
                  cache_dir: str | None = None, reviewed_report: Path | None = None, downloader=None):
         self.rev, self.device, self.local_only = revisions, device, local_files_only
         self.cache_dir, self.reviewed_report, self.downloader = cache_dir, reviewed_report, downloader
