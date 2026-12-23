@@ -16,7 +16,7 @@ src/parsvoice/
   audit/      AST triage scanner for trust_remote_code files
 scripts/      check_hardware, pin_revisions, review_remote_code, make_consent, run_benchmark, pass_fail_report
 envs/audio8/  isolated environment pins + revisions.json
-tests/        325 tests incl. golden normalizer cases (tests/golden/normalize_cases.py)
+tests/        388 passed, 1 skipped in the latest full test run; includes golden normalizer cases (tests/golden/normalize_cases.py)
 benchmarks/   one-minute passage + pronunciation probes
 docs/         LICENSE_AUDIT, CANDIDATES, BENCHMARK_PROTOCOL, VRAM_FEASIBILITY, RUNBOOK, PHASE2_REPORT, LOADING_SECURITY
 ```
@@ -59,10 +59,11 @@ Options: `--port 7860`, `--no-browser`. See `docs/APP_RUNBOOK.md` for the studio
 
 The studio is a dark, RTL-first Persian workspace: live text/limit counter, normalization and chunk
 preview, optional reference-voice checklist (audio / transcript / consent), generation settings that
-actually reach the engine, an audio-first output card with real metrics (duration, model time, RTF,
-peak VRAM when CUDA reports it) and a one-click way to open `outputs/`. Works with Gradio 5 and 6
-(Gradio 6 recommended: Gradio 5's own page template requests one optional script from cdnjs; Gradio 6 makes
-no external requests).
+reach the engine, an audio-first output card with runtime metrics (duration, model time, RTF,
+peak VRAM when CUDA reports it) and a one-click way to open `outputs/`. The UI was tested with a
+Fake Engine on Gradio 5 and 6; these tests validate the interface and integration path, not real
+Audio8 synthesis or GPU performance. Gradio 6 is recommended: Gradio 5's own page template requests
+one optional script from cdnjs; Gradio 6 makes no external requests.
 Generated WAV files are saved under `outputs/`. A reference recording requires a matching
 `.consent.json` record; paste that record's JSON into the consent field. The model's existing
 revision and remote-code review gates are intentionally unchanged: the UI cannot bypass them.
