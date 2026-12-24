@@ -3,7 +3,7 @@
   "model_revision": "ef86d9470f4615245609c00e42a2d4e3ad95f74a",
   "code_repo_commit": "7daf6d845b266b63c7ec1192ebd8baf16fa16f79",
   "upstream_code_commit": "7ccb2fa2f306de79077d1372d9ab18ab65dbe4cd",
-  "remote_code_reviewed_at": null,
+  "remote_code_reviewed_at": "2026-12-23T09:41:03Z",
   "notes": "model_revision must be filled by scripts/pin_revisions.py (the sandbox that prepared this repo cannot reach huggingface.co). code_repo_commit = ard9/Audio8-Persian-TTS HEAD read on 2026-12-16; upstream_code_commit = Edge0-AI/Audio8_TTS HEAD read on 2026-12-16. remote_code_reviewed_at is set by a human after reading the output of scripts/review_remote_code.py.",
   "model_license_tag": "apache-2.0"
 }

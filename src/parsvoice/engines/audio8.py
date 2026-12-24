@@ -21,6 +21,9 @@ import re
 import sys
 import time
 from dataclasses import dataclass
+
+import numpy as np
+import soundfile as sf
 from pathlib import Path
 from typing import Any, Optional, Protocol
 
@@ -40,7 +43,7 @@ TRANSFORMERS_RANGE = ((4, 57, 0), (5, 0, 0))  # >=4.57.0,<5 (upstream requiremen
 AUDIO8_LICENSE = EngineLicense(
     weights="Apache-2.0 (ArminRahimi/Audio8-TTS-Persian card, derivative of Audio8 TTS Preview 0.6B)",
     code="Apache-2.0 (Edge0-AI/Audio8_TTS and ard9/Audio8-Persian-TTS LICENSE files read; "
-         "HF remote-code files NOT yet reviewed)",
+         "HF remote-code files statically reviewed at pinned revision; see reviews/audio8/report.json)",
     data="Persian fine-tune: Mana-TTS + GPTInformal-Persian, CC0-1.0 (verified). Base model SFT data: "
          "'cleaned Emilia and YODAS2 plus a private collection' (arXiv 2610.14776); the original Emilia "
          "release is CC BY-NC 4.0 and the paper does not say which Emilia subset was used -> UNRESOLVED",
@@ -53,8 +56,7 @@ AUDIO8_LICENSE = EngineLicense(
         "https://arxiv.org/abs/2610.14776",
         "https://huggingface.co/datasets/amphion/Emilia-Dataset",
     ),
-    notes="EXPERIMENTAL. Blocked on written clarification of base-model training data and a completed "
-          "remote-code review. Do not use in a public demo or product.",
+    notes="EXPERIMENTAL. Blocked on written clarification of base-model training data. Pinned remote-code review is recorded. Do not use in a public demo or product.",
 )
 
 
@@ -129,6 +131,9 @@ _SHA40 = re.compile(r"[0-9a-f]{40}")
 FORBIDDEN_SUFFIXES = (".bin", ".pt", ".pkl", ".pickle", ".ckpt", ".joblib", ".npy", ".npz")
 SNAPSHOT_IGNORE_PATTERNS = tuple("*" + s for s in FORBIDDEN_SUFFIXES)
 ALLOWED_REFERENCE_SUFFIXES = (".wav", ".flac", ".ogg")
+MAX_REFERENCE_AUDIO_BYTES = 50 * 1024 * 1024
+MAX_REFERENCE_AUDIO_SECONDS = 30
+REFERENCE_AUDIO_READ_FRAMES = 65536
 
 
 class SnapshotValidationError(EngineNotAvailableError):
@@ -340,6 +345,45 @@ def validate_reference_audio(path) -> Path:
         raise ValueError(f"reference audio is not a file: {p}")
     if p.suffix.lower() not in ALLOWED_REFERENCE_SUFFIXES:
         raise ValueError(f"reference audio must be one of {ALLOWED_REFERENCE_SUFFIXES}, got {p.suffix!r}")
+    size = p.stat().st_size
+    if size == 0:
+        raise ValueError("reference audio file is empty")
+    if size > MAX_REFERENCE_AUDIO_BYTES:
+        raise ValueError(
+            f"reference audio exceeds the {MAX_REFERENCE_AUDIO_BYTES // (1024 * 1024)} MiB limit"
+        )
+
+    try:
+        info = sf.info(str(p))
+    except (RuntimeError, ValueError, OSError) as exc:
+        raise ValueError("reference audio is corrupt or unreadable") from exc
+
+    if info.samplerate <= 0 or info.frames <= 0:
+        raise ValueError("reference audio has invalid sample rate or frame count")
+    if info.channels < 1 or info.channels > 2:
+        raise ValueError("reference audio must contain one or two channels")
+    if info.duration > MAX_REFERENCE_AUDIO_SECONDS:
+        raise ValueError(
+            f"reference audio exceeds the {MAX_REFERENCE_AUDIO_SECONDS}-second duration limit"
+        )
+
+    try:
+        with sf.SoundFile(str(p), mode="r") as audio_file:
+            while True:
+                block = audio_file.read(
+                    REFERENCE_AUDIO_READ_FRAMES,
+                    dtype="float32",
+                    always_2d=True,
+                )
+                if block.size == 0:
+                    break
+                if not np.isfinite(block).all():
+                    raise ValueError("reference audio contains non-finite samples")
+    except ValueError:
+        raise
+    except (RuntimeError, OSError) as exc:
+        raise ValueError("reference audio could not be decoded") from exc
+
     return p
 
 
@@ -363,7 +407,7 @@ class TransformersBackend:
     sha256 values recorded by scripts/review_remote_code.py.
     """
 
-    def __init__(self, revisions: Revisions, device: str = "cuda", local_files_only: bool = False,
+    def __init__(self, revisions: Revisions, device: str = "cuda", local_files_only: bool = True,
                  cache_dir: str | None = None, reviewed_report: Path | None = None, downloader=None):
         self.rev, self.device, self.local_only = revisions, device, local_files_only
         self.cache_dir, self.reviewed_report, self.downloader = cache_dir, reviewed_report, downloader

@@ -8,12 +8,14 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import soundfile as sf
 
 from parsvoice.audit import scan_python_source
 from parsvoice.consent import ConsentError, ConsentRecord
 from parsvoice.engines import LicenseError, SynthesisRequest, require_commercial_ok
 from parsvoice.engines.audio8 import (
     Audio8PersianEngine, Revisions, SamplingParams, audio8_text, check_transformers_version, parse_version,
+    MAX_REFERENCE_AUDIO_BYTES, validate_reference_audio,
 )
 from parsvoice.engines.base import EngineNotAvailableError
 from parsvoice.eval import (
@@ -99,6 +101,54 @@ def test_reference_text_passed_without_zwnj(tmp_path):
     write_wav(wav, 0.1 * np.sin(np.arange(SR) / 10), SR)
     Audio8PersianEngine(b).synthesize(SynthesisRequest("سلام", wav, f"می{Z}رود", seed=7))
     assert b.calls == [("سلام", "میرود", 7)]
+
+
+def test_reference_audio_rejects_empty_file(tmp_path):
+    path = tmp_path / "empty.wav"
+    path.write_bytes(b"")
+    with pytest.raises(ValueError, match="empty"):
+        validate_reference_audio(path)
+
+
+def test_reference_audio_rejects_file_over_size_limit(tmp_path):
+    path = tmp_path / "oversized.wav"
+    with path.open("wb") as f:
+        f.truncate(MAX_REFERENCE_AUDIO_BYTES + 1)
+
+    with pytest.raises(ValueError, match="50 MiB"):
+        validate_reference_audio(path)
+
+
+def test_reference_audio_rejects_invalid_container(tmp_path):
+    path = tmp_path / "invalid.wav"
+    path.write_bytes(b"not an audio file")
+    with pytest.raises(ValueError, match="corrupt or unreadable"):
+        validate_reference_audio(path)
+
+
+def test_reference_audio_rejects_duration_over_limit(tmp_path):
+    path = tmp_path / "long.wav"
+    sf.write(path, np.zeros(31 * 8000, dtype=np.float32), 8000)
+    with pytest.raises(ValueError, match="30-second"):
+        validate_reference_audio(path)
+
+
+def test_reference_audio_rejects_non_finite_samples(tmp_path):
+    path = tmp_path / "nonfinite.wav"
+    audio = np.zeros(8000, dtype=np.float32)
+    audio[100] = np.nan
+    sf.write(path, audio, 8000, subtype="FLOAT")
+    with pytest.raises(ValueError, match="non-finite"):
+        validate_reference_audio(path)
+
+
+def test_reference_audio_accepts_valid_mono_and_stereo(tmp_path):
+    mono = tmp_path / "mono.wav"
+    stereo = tmp_path / "stereo.wav"
+    sf.write(mono, np.zeros(8000, dtype=np.float32), 8000)
+    sf.write(stereo, np.zeros((8000, 2), dtype=np.float32), 8000)
+    assert validate_reference_audio(mono) == mono
+    assert validate_reference_audio(stereo) == stereo
 
 
 def test_transformers_version_gate():

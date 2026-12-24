@@ -118,51 +118,28 @@ def _wav(tmp_path, name="ref.wav"):
     return p
 
 
-def _consent(path, **over):
-    rec = dict(speaker_name="Sam", consent_given=True, scope="demo", reference_sha256=sha256_file(path),
-               recorded_at="2026-01-31T10:00:00+00:00")
-    rec.update(over)
-    return json.dumps(rec)
-
-
 def test_reference_optional(tmp_path):
-    c = L.check_reference(None, "", "")
+    c = L.check_reference(None, "")
     assert c.ready and not c.provided
 
 
 def test_reference_all_ok(tmp_path):
     w = _wav(tmp_path)
-    c = L.check_reference(w, "متن", _consent(w))
+    c = L.check_reference(w, "???")
     assert c.provided and c.ready
 
 
 def test_reference_bad_suffix(tmp_path):
     p = tmp_path / "x.mp3"
     p.write_bytes(b"1")
-    c = L.check_reference(p, "متن", _consent(p))
+    c = L.check_reference(p, "???")
     assert not c.ready and c.audio.state == "error" and "WAV" in c.audio.message
 
 
-def test_reference_missing_transcript_and_consent(tmp_path):
+def test_reference_missing_transcript(tmp_path):
     w = _wav(tmp_path)
-    c = L.check_reference(w, "  ", "")
-    assert not c.ready and c.transcript.state == "error" and c.consent.state == "error"
-
-
-@pytest.mark.parametrize("over,needle", [
-    ({"consent_given": False}, "رضایت گوینده"), ({"speaker_name": " "}, "نام گوینده"), ({"scope": ""}, "scope"),
-    ({"recorded_at": "yesterday"}, "ISO 8601"), ({"reference_sha256": "0" * 64}, "SHA-256")])
-def test_consent_errors_are_persian_with_detail(tmp_path, over, needle):
-    w = _wav(tmp_path)
-    c = L.check_reference(w, "متن", _consent(w, **over))
-    assert c.consent.state == "error" and needle in c.consent.message and c.consent.detail
-
-
-@pytest.mark.parametrize("raw", ["not json", "[1,2]", '{"unknown": 1}', "{}"])
-def test_consent_malformed_json(tmp_path, raw):
-    w = _wav(tmp_path)
-    c = L.check_reference(w, "متن", raw)
-    assert c.consent.state == "error" and "JSON" in c.consent.message
+    c = L.check_reference(w, "  ")
+    assert not c.ready and c.transcript.state == "error"
 
 
 # ----------------------------------------------------------------------------- gate / runtime

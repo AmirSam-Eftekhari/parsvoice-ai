@@ -167,17 +167,17 @@ def preview_html(plan: TextPlan) -> str:
 
 # ------------------------------------------------------------------ reference audio
 def reference_intro() -> str:
-    return ('<div class="pv-callout"><b>این بخش اختیاری است.</b> بدون فایل مرجع، تولید گفتار بدون شبیه‌سازی صدا انجام می‌شود. '
-            'اگر فایل مرجع می‌دهید، این سه مورد لازم است: فایل WAV/FLAC/OGG، متن دقیق آنچه در فایل گفته می‌شود، '
-            'و رضایت‌نامهٔ JSON که با هش همان فایل ساخته شده است '
-            '(<bdi dir="ltr">scripts/make_consent.py</bdi>). فقط از صدایی استفاده کنید که اجازهٔ مستند دارید.</div>')
-
+    return (
+        '<div class="pv-callout"><b>??? ??? ??????? ???.</b> '
+        '???? ???? ????? ????? ????? ???? ????????? ??? ????? ??????. '
+        '???? ??????? ?? ???? ????? ???? WAV/FLAC/OGG ? ??? ???? ????? ?? ?? ???? ????.</div>'
+    )
 
 def reference_checklist(check: ReferenceCheck) -> str:
     if not check.provided:
         return '<div class="pv-checks pv-checks-idle"><div class="pv-chk pv-chk-idle"><span class="pv-ic">' + _ICON["idle"] + '</span><span>فایل مرجعی انتخاب نشده است؛ صدای مرجع استفاده نمی‌شود.</span></div></div>'
     rows = []
-    for label, item in (("فایل صوتی", check.audio), ("متن مرجع", check.transcript), ("رضایت‌نامه", check.consent)):
+    for label, item in (("\u0641\u0627\u06cc\u0644 \u0635\u0648\u062a\u06cc", check.audio), ("\u0645\u062a\u0646 \u0645\u0631\u062c\u0639", check.transcript)):
         rows.append(f'<div class="pv-chk pv-chk-{item.state}"><span class="pv-ic">{_ICON[item.state]}</span>'
                     f'<span><b>{label}:</b> {esc(item.message)}{_details(item.detail)}</span></div>')
     return f'<div class="pv-checks" role="status" aria-live="polite">{"".join(rows)}</div>'

@@ -1,6 +1,6 @@
 # License audit (Phase 2 update)
 
-Audit date: 2026-12-16. Sources: files read from the upstream GitHub repositories (cloned at the
+Audit date: 2026-12-23. Sources: files read from the upstream GitHub repositories (cloned at the
 commits below), Hugging Face model/dataset cards, PyPI metadata, and arXiv:2610.14776.
 Cards and READMEs are claims by uploaders, not legal advice. The sandbox that produced this audit
 could not reach huggingface.co directly (only search-engine snapshots of pages), so every
@@ -19,12 +19,12 @@ could not reach huggingface.co directly (only search-engine snapshots of pages),
 | 4 | Persian fine-tune data | Mana-TTS CC0-1.0 and GPTInformal-Persian CC0-1.0 (dataset cards; Mana paper). Authors ask data not be used to imitate speakers maliciously. | OK |
 | 5 | `ard9/Audio8-Persian-TTS` | Apache-2.0 LICENSE + NOTICE read (commit `7daf6d84`). NOTICE says codec/tokenizer/model code are redistributed unchanged from upstream. Its separate Kurdish model is CC BY-NC (irrelevant to Persian, never use it). | OK (code) |
 | 6 | `num2fawords` | PyPI metadata: **GNU GPL v3**. Required by that repo's `normalize_fa`. We do not install or import it: our own normalizer replaces it (`parsvoice.normalize`, no dependencies). | Avoided |
-| 7 | Pinned revisions | GitHub commits pinned (see `envs/audio8/revisions.json`). Python deps pinned from a dry-run resolve (`envs/audio8/requirements.txt`; torch deliberately unpinned, must be chosen per driver). **HF model revision NOT pinned**: run `scripts/pin_revisions.py`. | **OPEN** (one command) |
-| 8 | `trust_remote_code` review | The modelling/processing code is **not in either GitHub repo**; it ships inside the Hugging Face model repo. It has **not been read**. Tooling: `scripts/review_remote_code.py` downloads code files only, hashes them, runs an AST triage (`parsvoice.audit`). A human must read the files, then set `remote_code_reviewed_at`. The adapter refuses to load until then. | **OPEN** (needs your machine + a reader) |
+| 7 | Pinned revisions | GitHub commits and the HF model revision are pinned in `envs/audio8/revisions.json`. The exact HF snapshot is used for all artifacts. Python dependencies are pinned from a dry-run resolve; torch remains deliberately unpinned. | **CLOSED** (revision `ef86d9470f4615245609c00e42a2d4e3ad95f74a`) |
+| 8 | `trust_remote_code` review | The four Python remote-code files were read by a human at the pinned revision. Their hashes are recorded in `reviews/audio8/report.json`; `remote_code_reviewed_at` is recorded in `envs/audio8/revisions.json`. Static review identified no malicious behavior in the reviewed source. This is not a guarantee of security. | **CLOSED** (human review recorded 2026-12-23) |
 | 9 | ASR eval model | Whisper large-v3-turbo: "MIT" per a third-party README only. Not verified at source; Whisper training data undisclosed. | **OPEN** |
 | 10 | Speaker-embedding eval model | `speechbrain/spkrec-ecapa-voxceleb`: Apache-2.0 on the model card (read). Trained on VoxCeleb1+2; VoxCeleb terms not reviewed. Evaluation-only, never shipped. | PARTIAL |
 
-Result: **`commercial_ok=None`** (items 1, 3, 7, 8 block it; 9 and 10 block the evaluation toolchain's clearance).
+Result: **`commercial_ok=None`** (items 1 and 3 remain blockers for Audio8 commercial clearance; items 9 and 10 remain blockers for evaluation-toolchain clearance).
 No weights are bundled or redistributed by this repo. No public demo may use this model.
 
 ## Other models audited
@@ -44,8 +44,6 @@ tokenizers, safetensors, huggingface_hub, accelerate, numpy, soundfile are widel
 packages, but this is not verified here). torch is not pinned.
 
 ## Update (loading-security patch)
-- Item 7: the HF revision is now pinned in `envs/audio8/revisions.json` (`ef86d947...`), and **all** artifacts are loaded
-  from that commit (codec previously resolved from `main`; fixed, see LOADING_SECURITY.md).
-- Item 8: the remote Python files were collected and statically triaged (only `torch.load(weights_only=True)` flagged);
-  `remote_code_reviewed_at` is still `null`: a human sign-off is pending. `commercial_ok` is still `None`.
+- Item 7: CLOSED. The HF revision is pinned in `envs/audio8/revisions.json` (`ef86d9470f4615245609c00e42a2d4e3ad95f74a`), and all artifacts are loaded from that exact snapshot.
+- Item 8: CLOSED. The four Python remote-code files were read by a human; the review timestamp is recorded in `envs/audio8/revisions.json`, and reviewed hashes are recorded in `reviews/audio8/report.json`. Static review is not a security guarantee. `commercial_ok` remains `None` because the licensing blockers are unresolved.
 - Item 10: ECAPA is now disabled in code until its VoxCeleb/licence review is complete.
