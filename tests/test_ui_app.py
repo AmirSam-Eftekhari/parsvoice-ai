@@ -10,7 +10,8 @@ import pytest
 gr = pytest.importorskip("gradio")
 
 from parsvoice.ui import logic as L  # noqa: E402
-from parsvoice.ui.studio import build_studio, supported  # noqa: E402
+from parsvoice.ui.studio import build_studio, supported
+from parsvoice.engines.chatterbox_expressive import ChatterboxExpressiveEngine  # noqa: E402
 from test_ui_logic import FakeEngine  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def studio(tmp_path, monkeypatch):
+    reference = tmp_path / "reference.wav"
+    reference.write_bytes(b"test-reference-placeholder")
+    monkeypatch.setattr(ChatterboxExpressiveEngine, "REFERENCE", reference)
     rt = L.EngineRuntime(tmp_path, engine_factory=FakeEngine)
     monkeypatch.setattr(L, "gate_status", lambda p: L.EngineStatus("ready_to_load", "t", "m"))
     s, demo = build_studio(tmp_path, runtime=rt, output_dir=tmp_path / "outputs")
@@ -71,7 +75,7 @@ def test_load_engine_yields_loading_then_ready(studio):
 def test_generate_end_to_end_with_fake_engine(studio, tmp_path):
     s, _, rt = studio
     list(s.load_engine("", "compact", True))
-    ev = list(s.generate("سلام دنیا. این آزمایش است.", "compact", None, "", "", 5, 0.9, 0.9, 50, 300, ))
+    ev = list(s.generate("سلام دنیا. این آزمایش است.", 5))
     assert "pv-busy" in ev[0][0]
     final = ev[-1]
     assert "pv-done" in final[0] and final[1]["visible"] is True
@@ -83,21 +87,20 @@ def test_generate_end_to_end_with_fake_engine(studio, tmp_path):
 def test_generate_errors_are_cards_not_exceptions(studio):
     s, _, rt = studio
     # engine not loaded
-    out = list(s.generate("سلام", "compact", None, "", "", 1, 0.9, 0.9, 50, 300))[-1]
+    out = list(s.generate("سلام", 1))[-1]
     assert "pv-error" in out[0]
     list(s.load_engine("", "compact", True))
-    for args in [("", "compact", None, "", "", 1, 0.9, 0.9, 50, 300),            # empty text
-                 ("سلام", "compact", None, "", "", 1, 9.0, 0.9, 50, 300),         # temperature out of range
-                 ("سلام", "compact", None, "", "", -4, 0.9, 0.9, 50, 300),        # bad seed
-                 ("سلام", "compact", "/nonexistent/ref.wav", "t", "{}", 1, 0.9, 0.9, 50, 300)]:  # bad reference
+    for args in [("", 1),                 # empty text
+                 ("سلام", -4),             # invalid seed
+                 ("x" * 2001, 1)]:         # input limit
         assert "pv-error" in list(s.generate(*args))[-1][0]
 
 
 def test_reference_handler_updates_state(studio):
     s, _, _ = studio
-    html, ready, gen, gate = s.on_reference(None, "", "", "سلام", "compact")
+    html, ready, gen, gate = s.on_reference(None, "", "سلام", "compact")
     assert ready is True and "pv-checks" in html
-    _, ready, _, _ = s.on_reference("/nonexistent/x.wav", "", "", "سلام", "compact")
+    _, ready, _, _ = s.on_reference("/nonexistent/x.wav", "", "سلام", "compact")
     assert ready is False
 
 

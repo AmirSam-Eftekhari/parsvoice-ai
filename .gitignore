@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -52,3 +52,14 @@ Thumbs.db
 # Duplicate local security-review artifacts
 /audio8-security-review.json/
 /audio8-human-review.zip
+
+# Machine-specific local runtime configuration
+config.local.json
+
+# Private reference and consent files
+/reference.txt
+/reference.consent.json
+
+# Local backups and accidental nested clone
+/docs-backup-*/
+/parsvoice-ai/

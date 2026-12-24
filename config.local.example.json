@@ -1,0 +1,6 @@
+﻿{
+  "python": "C:/path/to/v6-runtime/Scripts/python.exe",
+  "engine_dir": "C:/path/to/v6-engine",
+  "checkpoint": "C:/path/to/model/t3_fa_expressive.safetensors",
+  "reference": "C:/path/to/reference.wav"
+}

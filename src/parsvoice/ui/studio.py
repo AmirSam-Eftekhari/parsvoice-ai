@@ -11,18 +11,22 @@ import inspect
 import json
 import os
 import random
+import tempfile
 from pathlib import Path
 
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")  # no telemetry; must precede the gradio import
 
 import gradio as gr  # noqa: E402
 
+from ..engines.chatterbox_expressive import ChatterboxExpressiveEngine
+from ..engines.v6_config import load_v6_settings
+from .audio_input import ReferenceAudioError, prepare_reference_audio
 from . import render as R  # noqa: E402
 from .logic import (  # noqa: E402
     BOUNDS, DECIMAL_STYLES, DEFAULT_DECIMAL_STYLE, DEFAULT_SEED, DEFAULTS, LOADING_STATUS, SEED_MAX,
     ChunkProgress, EngineRuntime, EngineStatus, SynthesisJob, SynthesisOutcome, UserFacingError, check_decimal_style,
     check_reference, explain_exception, generation_blockers, gpu_summary, iter_synthesis, list_recent_outputs,
-    open_outputs_folder, plan_text, sampling_from_inputs, seed_from_input,
+    open_outputs_folder, plan_text, plan_v6_text, sampling_from_inputs, seed_from_input,
 )
 from .style import CSS, HEAD  # noqa: E402
 
@@ -47,8 +51,9 @@ def _theme():
 
 
 class Studio:
-    def __init__(self, runtime: EngineRuntime, output_dir: Path):
+    def __init__(self, runtime: EngineRuntime, output_dir: Path, reference_path: Path | None = None):
         self.runtime, self.output_dir = runtime, Path(output_dir)
+        self.reference_path = reference_path
         self._gpu: dict | None = None
         self._gpu_checked = False
         self._launch_extra: dict = {}
@@ -67,9 +72,9 @@ class Studio:
 
     def _gate_view(self, status: EngineStatus, text, decimal, ref_ready: bool):
         try:
-            plan = plan_text(text, decimal)
+            plan = plan_v6_text(text)
         except UserFacingError:
-            plan = plan_text("", DEFAULT_DECIMAL_STYLE)
+            plan = plan_v6_text("")
         reasons = generation_blockers(status, plan, bool(ref_ready))
         return gr.update(interactive=not reasons, value=GEN_LABEL), R.gate_hint(reasons)
 
@@ -102,14 +107,14 @@ class Studio:
     # ------------------------------------------------------------------ events: form
     def on_text(self, text, decimal, ref_ready):
         try:
-            plan = plan_text(text, decimal)
+            plan = plan_v6_text(text)
         except UserFacingError as exc:
-            return R.text_stats(plan_text("", DEFAULT_DECIMAL_STYLE)), "", R.error_card(exc), gr.update(), gr.update()
+            return R.text_stats(plan_v6_text("")), "", R.error_card(exc), gr.update(), gr.update()
         gen, gate = self._gate_view(self.runtime.status(), text, decimal, ref_ready)
         return R.text_stats(plan), plan.normalized, R.preview_html(plan), gen, gate
 
-    def on_reference(self, audio, ref_text, consent, text, decimal):
-        check = check_reference(audio, ref_text, consent)
+    def on_reference(self, audio, ref_text, text, decimal):
+        check = check_reference(audio, ref_text)
         gen, gate = self._gate_view(self.runtime.status(), text, decimal, check.ready)
         return R.reference_checklist(check), check.ready, gen, gate
 
@@ -131,27 +136,38 @@ class Studio:
         return (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16)  # int16 avoids Gradio's float conversion warning
 
     # ------------------------------------------------------------------ event: generate
-    def generate(self, text, decimal, ref_audio, ref_text, consent, seed, temperature, top_p, top_k, max_frames):
+    def generate(self, text, seed, reference_audio=None):
         keep = gr.update()
         busy_btn = gr.update(value=GEN_BUSY, interactive=False)
         idle_btn = gr.update(value=GEN_LABEL, interactive=True)
+        temp_reference = None
         try:
-            # Everything is re-validated here: a disabled button is a convenience, not a gate.
             status = self.runtime.status()
             if not status.can_generate:
-                raise UserFacingError("موتور آماده نیست", "ابتدا موتور را بارگذاری کنید (در صورت مسدود بودن، وضعیت بالای صفحه را ببینید).", status.detail)
-            decimal = check_decimal_style(decimal)
-            plan = plan_text(text, decimal)
+                raise UserFacingError("موتور آماده نیست", "ابتدا موتور را بارگذاری کنید.", status.detail)
+            plan = plan_v6_text(text)
             if (problem := plan.blocking_problem):
                 raise UserFacingError("متن قابل تولید نیست", problem)
-            ref = check_reference(ref_audio, ref_text, consent)
-            if not ref.ready:
-                bad = next(i for i in (ref.audio, ref.transcript, ref.consent) if i.state != "ok")
-                raise UserFacingError("صدای مرجع پذیرفته نشد", bad.message, bad.detail)
-            job = SynthesisJob(plan=plan, reference_audio=Path(ref_audio) if ref.provided else None,
-                               reference_text=(ref_text or "").strip() if ref.provided else None,
-                               seed=seed_from_input(seed), sampling=sampling_from_inputs(temperature, top_p, top_k, max_frames),
-                               decimal_style=decimal)
+            if reference_audio:
+                temp_reference = tempfile.TemporaryDirectory(prefix="parsvoice-reference-")
+                try:
+                    reference = prepare_reference_audio(reference_audio, Path(temp_reference.name))
+                except ReferenceAudioError as exc:
+                    raise UserFacingError("فایل صدای مرجع قابل پردازش نیست", str(exc)) from exc
+            else:
+                reference = self.reference_path
+                if reference is None or not reference.is_file():
+                    raise UserFacingError("صدای مرجع لازم است", "برای تولید گفتار، ابتدا فایل صدای مرجع را در بخش آپلود انتخاب کنید.")
+                if reference.stat().st_size <= 0 or reference.stat().st_size > 50 * 1024 * 1024:
+                    raise UserFacingError("اندازهٔ فایل نامعتبر است", "فایل مرجع باید بین صفر تا ۵۰ مگابایت باشد.")
+            job = SynthesisJob(
+                plan=plan,
+                reference_audio=reference,
+                reference_text=None,
+                seed=seed_from_input(seed),
+                sampling=DEFAULTS,
+                decimal_style="v6-v5",
+            )
             outcome = None
             for ev in iter_synthesis(self.runtime, job, self.output_dir):
                 if isinstance(ev, ChunkProgress):
@@ -159,7 +175,13 @@ class Studio:
                 elif isinstance(ev, SynthesisOutcome):
                     outcome = ev
             assert outcome is not None
-        except Exception as exc:  # noqa: BLE001 - every failure becomes a readable card, detail preserved
+            if temp_reference is not None:
+                temp_reference.cleanup()
+                temp_reference = None
+        except Exception as exc:
+            if temp_reference is not None:
+                temp_reference.cleanup()
+                temp_reference = None
             yield R.error_card(explain_exception(exc)), gr.update(visible=False), keep, keep, keep, idle_btn, keep
             return
         yield (R.success_banner(outcome), gr.update(visible=True), (outcome.sample_rate, self._playback(outcome.audio)),
@@ -191,17 +213,17 @@ class Studio:
                     with gr.Row(elem_id="pv-main", equal_height=False):
                         with gr.Column(scale=7, elem_id="col-primary"):
                             with gr.Column(elem_classes="pv-card", elem_id="card-text"):
-                                gr.HTML(R.section_head("1", "متن فارسی", "متن را بنویسید یا جای‌گذاری کنید. اعداد، تاریخ و واژه‌های لاتین پیش از تولید نرمال‌سازی می‌شوند."))
+                                gr.HTML(R.section_head("1", "متن فارسی", "متن را بنویسید یا جای‌گذاری کنید؛ نرمال‌سازی فارسی و قطعه‌بندی داخل موتور V6 انجام می‌شود."))
                                 text = gr.Textbox(show_label=False, lines=8, max_lines=18, rtl=True, elem_id="pv-text",
                                                   placeholder="متن موردنظر برای تبدیل به گفتار را اینجا بنویسید…")
-                                stats_html = gr.HTML(R.text_stats(plan_text("", None)), **supported(gr.HTML, padding=False))
+                                stats_html = gr.HTML(R.text_stats(plan_v6_text("")), **supported(gr.HTML, padding=False))
                             with gr.Column(elem_classes="pv-card", elem_id="card-preview"):
-                                gr.HTML(R.section_head("2", "پیش‌نمایش نرمال‌سازی", "همان متنی که دقیقاً به مدل داده می‌شود."))
-                                normalized = gr.Textbox(label="متن نرمال‌شده", lines=4, max_lines=10, rtl=True, interactive=False, **supported(gr.Textbox, **copy))
-                                preview_html = gr.HTML(R.preview_html(plan_text("", None)), **supported(gr.HTML, padding=False))
+                                gr.HTML(R.section_head("2", "پیش‌نمایش متن", "متن ورودی؛ نرمال‌سازی تلفظی هنگام تولید داخل موتور انجام می‌شود."))
+                                normalized = gr.Textbox(label="متن ورودی برای موتور", lines=4, max_lines=10, rtl=True, interactive=False, **supported(gr.Textbox, **copy))
+                                preview_html = gr.HTML(R.preview_html(plan_v6_text("")), **supported(gr.HTML, padding=False))
                             with gr.Column(elem_id="gen-bar"):
                                 generate_btn = gr.Button(GEN_LABEL, variant="primary", size="lg", elem_id="gen-btn", interactive=False)
-                                gate_html = gr.HTML(R.gate_hint(["موتور هنوز آماده نیست."]), **supported(gr.HTML, padding=False))
+                                gate_html = gr.HTML(R.gate_hint(["موتور هنویز آماده نیست."]), **supported(gr.HTML, padding=False))
                             with gr.Column(elem_classes="pv-card", elem_id="card-output"):
                                 gr.HTML(R.section_head("3", "خروجی"))
                                 out_state = gr.HTML(R.empty_output(), **supported(gr.HTML, padding=False))
@@ -216,34 +238,36 @@ class Studio:
 
                         with gr.Column(scale=5, elem_id="col-secondary"):
                             with gr.Column(elem_classes="pv-card", elem_id="card-voice"):
-                                gr.HTML(R.section_head("4", "صدای مرجع", badge="اختیاری"))
-                                gr.HTML(R.reference_intro(), **supported(gr.HTML, padding=False))
-                                ref_audio = gr.Audio(label="فایل صوتی مرجع (WAV، FLAC یا OGG)", type="filepath", sources=["upload"], elem_id="ref-audio")
-                                ref_text = gr.Textbox(label="متن دقیق گفتهٔ فایل مرجع", lines=3, rtl=True, placeholder="دقیقاً همان چیزی که در فایل گفته می‌شود…")
-                                consent = gr.Textbox(label="رضایت‌نامه (محتوای فایل ‎.consent.json‎)", lines=6, elem_classes="ltr",
-                                                     placeholder='{ "speaker_name": "...", "consent_given": true, ... }')
-                                ref_html = gr.HTML(R.reference_checklist(check_reference(None, "", "")), **supported(gr.HTML, padding=False))
+                                gr.HTML(R.section_head("4", "صدای مرجع"))
+                                reference_audio = gr.Audio(
+                                    sources=["upload"], type="filepath",
+                                    label="آپلود صدای مرجع (WAV، MP3، FLAC، OGG و فرمت‌های رایج)",
+                                    interactive=True, show_label=True,
+                                )
+                                gr.HTML(
+                                    "<div class='pv-note' dir='rtl'>"
+                                    "فرمت‌های رایج صوتی از جمله WAV، MP3، M4A/AAC، FLAC و OGG پشتیبانی می‌شوند و فایل هنگام ورود به WAV استاندارد تبدیل می‌شود. "
+                                    "برای شباهت بهتر، در محیط آرام و بدون صدای پس‌زمینه ضبط کن؛ مکث‌های طولانی یا نامنظم و نویز می‌توانند کیفیت و شباهت صدای خروجی را کاهش دهند. "
+                                    "اگر فایلی انتخاب نکنی، مرجع داخلی ParsVoice استفاده می‌شود."
+                                    "</div>",
+                                    **supported(gr.HTML, padding=False)
+                                )
                             with gr.Column(elem_classes="pv-card", elem_id="card-settings"):
                                 gr.HTML(R.section_head("5", "تنظیمات تولید"))
-                                decimal = gr.Dropdown(
-                                    choices=[("استاندارد — ۳٫۱۴ ← «سه ممیز چهارده صدم»", "standard"), ("فشرده — ۳٫۱۴ ← «سه ممیز چهارده»", "compact")],
-                                    value=DEFAULT_DECIMAL_STYLE, label="خوانش اعداد اعشاری", info="روش خواندن اعداد اعشاری در نرمال‌ساز.")
-                                assert set(DECIMAL_STYLES) == {"standard", "compact"}
+                                decimal = gr.State("v6-v5")
                                 with gr.Row():
                                     seed = gr.Number(value=DEFAULT_SEED, precision=0, minimum=0, maximum=SEED_MAX, label="Seed",
                                                      info="برای نتیجهٔ تکرارپذیر.", scale=3)
                                     seed_btn = gr.Button("Seed تصادفی", size="sm", scale=1, min_width=120)
-                                with gr.Accordion("تنظیمات پیشرفتهٔ نمونه‌برداری", open=False):
-                                    t_lo, t_hi = BOUNDS["temperature"]
-                                    temperature = gr.Slider(t_lo, t_hi, value=DEFAULTS.temperature, step=0.05, label="Temperature",
-                                                            info="بیشتر: متنوع‌تر و کمتر قابل پیش‌بینی. کمتر: یکنواخت‌تر و پایدارتر.")
-                                    top_p = gr.Slider(*BOUNDS["top_p"], value=DEFAULTS.top_p, step=0.01, label="Top-p",
-                                                      info="فقط محتمل‌ترین گزینه‌هایی که مجموع احتمالشان به این حد می‌رسد بررسی می‌شوند.")
-                                    top_k = gr.Slider(*BOUNDS["top_k"], value=DEFAULTS.top_k, step=1, label="Top-k",
-                                                      info="تعداد گزینه‌های برتر در هر گام نمونه‌برداری.")
-                                    frames = gr.Slider(*BOUNDS["max_frames"], value=DEFAULTS.max_frames, step=20, label="Max frames",
-                                                       info="سقف طول هر قطعه. طبق یادداشت کد حدود ۲۱٫۵ فریم در ثانیه است (۶۰۰ فریم ≈ ۲۸ ثانیه).")
-                                    reset_btn = gr.Button("بازگشت به مقادیر پیش‌فرض", size="sm")
+                                gr.HTML(
+                                    "<div class='pv-note' dir='rtl'>"
+                                    "<strong>تنظیمات موتور V6 + نرمال‌ساز V5</strong><br>"
+                                    "Exaggeration: 0.62 · CFG: 0.50 · Temperature: 0.58<br>"
+                                    "Repetition penalty: 1.6 · Min-p: 0.05<br>"
+                                    "قطعه‌بندی داخلی: حداکثر ۱۳۵ نویسه"
+                                    "</div>",
+                                    **supported(gr.HTML, padding=False)
+                                )
                 with gr.Tab("سیستم و درباره"):
                     with gr.Column(elem_classes="pv-card"):
                         gr.HTML(R.section_head("•", "سیستم"))
@@ -259,10 +283,6 @@ class Studio:
             gate_out = [generate_btn, gate_html]
             text_in = [text, decimal, ref_ready]
             text.change(self.on_text, text_in, [stats_html, normalized, preview_html, *gate_out], **quiet)
-            decimal.change(self.on_text, text_in, [stats_html, normalized, preview_html, *gate_out], **quiet)
-            ref_in = [ref_audio, ref_text, consent, text, decimal]
-            for comp in (ref_audio, ref_text, consent):
-                comp.change(self.on_reference, ref_in, [ref_html, ref_ready, *gate_out], **quiet)
             engine_out = [status_html, load_btn, *gate_out]
             load_btn.click(self.load_engine, text_in, [*engine_out, load_log], concurrency_limit=1, concurrency_id="gpu",
                            trigger_mode="once", show_progress="hidden")
@@ -270,10 +290,9 @@ class Studio:
             demo.load(self.on_load, text_in, [*engine_out, recent_html], show_progress="hidden")
             demo.load(self.on_load_system, None, [status_html, sys_html], show_progress="hidden")
             seed_btn.click(self.random_seed, None, seed, show_progress="hidden")
-            reset_btn.click(self.reset_sampling, None, [temperature, top_p, top_k, frames], show_progress="hidden")
             open_btn.click(self.open_folder, None, None, show_progress="hidden")
             generate_btn.click(
-                self.generate, [text, decimal, ref_audio, ref_text, consent, seed, temperature, top_p, top_k, frames],
+                self.generate, [text, seed, reference_audio],
                 [out_state, result_group, out_audio, out_metrics, out_path, generate_btn, recent_html],
                 concurrency_limit=1, concurrency_id="gpu", trigger_mode="once", show_progress="hidden")
             demo.queue(max_size=16, default_concurrency_limit=1)
@@ -291,5 +310,17 @@ class Studio:
 
 def build_studio(root: Path, runtime: EngineRuntime | None = None, output_dir: Path | None = None) -> tuple[Studio, gr.Blocks]:
     root = Path(root)
-    studio = Studio(runtime or EngineRuntime(root), output_dir or root / "outputs")
+    if runtime is None:
+        ready_gate = lambda _path: EngineStatus(
+            "ready_to_load", "موتور V6 آمادهٔ بارگذاری است",
+            "موتور Chatterbox فارسی با نرمال‌ساز V5 در محیط مستقل بارگذاری خواهد شد."
+        )
+        runtime = EngineRuntime(
+            root,
+            engine_factory=lambda: ChatterboxExpressiveEngine(root),
+            status_gate=ready_gate,
+        )
+    settings = load_v6_settings(root)
+    reference_path = ChatterboxExpressiveEngine.REFERENCE or settings["reference"]
+    studio = Studio(runtime, output_dir or root / "outputs", reference_path=reference_path)
     return studio, studio.build()

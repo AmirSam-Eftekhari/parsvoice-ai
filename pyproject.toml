@@ -10,7 +10,7 @@ requires-python = ">=3.10"
 dependencies = []  # core is dependency-free on purpose
 
 [project.optional-dependencies]
-app = ["gradio>=5,<7", "numpy", "soundfile"]
+app = ["gradio>=5,<7", "numpy", "soundfile", "imageio-ffmpeg>=0.6,<1"]
 eval = ["numpy", "soundfile"]
 dev = ["pytest"]
 

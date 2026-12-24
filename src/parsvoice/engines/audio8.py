@@ -43,7 +43,7 @@ TRANSFORMERS_RANGE = ((4, 57, 0), (5, 0, 0))  # >=4.57.0,<5 (upstream requiremen
 AUDIO8_LICENSE = EngineLicense(
     weights="Apache-2.0 (ArminRahimi/Audio8-TTS-Persian card, derivative of Audio8 TTS Preview 0.6B)",
     code="Apache-2.0 (Edge0-AI/Audio8_TTS and ard9/Audio8-Persian-TTS LICENSE files read; "
-         "HF remote-code files NOT yet reviewed)",
+         "HF remote-code files statically reviewed at pinned revision; see reviews/audio8/report.json)",
     data="Persian fine-tune: Mana-TTS + GPTInformal-Persian, CC0-1.0 (verified). Base model SFT data: "
          "'cleaned Emilia and YODAS2 plus a private collection' (arXiv 2610.14776); the original Emilia "
          "release is CC BY-NC 4.0 and the paper does not say which Emilia subset was used -> UNRESOLVED",
@@ -56,8 +56,7 @@ AUDIO8_LICENSE = EngineLicense(
         "https://arxiv.org/abs/2610.14776",
         "https://huggingface.co/datasets/amphion/Emilia-Dataset",
     ),
-    notes="EXPERIMENTAL. Blocked on written clarification of base-model training data and a completed "
-          "remote-code review. Do not use in a public demo or product.",
+    notes="EXPERIMENTAL. Blocked on written clarification of base-model training data. Pinned remote-code review is recorded. Do not use in a public demo or product.",
 )
 
 

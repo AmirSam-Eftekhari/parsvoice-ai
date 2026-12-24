@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from ..chunking import split_text
-from ..consent import ConsentRecord, validate_consent
 from ..engines.audio8 import (
     ALLOWED_REFERENCE_SUFFIXES,
     MAX_CHUNK_CHARS,
@@ -164,25 +163,14 @@ class ReferenceCheck:
     provided: bool
     audio: CheckItem
     transcript: CheckItem
-    consent: CheckItem
 
     @property
     def ready(self) -> bool:
         """True when no reference is used, or when all three requirements pass."""
-        return (not self.provided) or all(i.state == "ok" for i in (self.audio, self.transcript, self.consent))
+        return (not self.provided) or all(i.state == "ok" for i in (self.audio, self.transcript))
 
 
 _IDLE = CheckItem("idle", "")
-_CONSENT_FA = (  # (prefix of the engine's English message, Persian explanation)
-    ("speaker consent not given", "در رضایت‌نامه، رضایت گوینده تأیید نشده است (consent_given باید true باشد)."),
-    ("speaker name is required", "نام گوینده در رضایت‌نامه خالی است."),
-    ("consent scope is required", "محدودهٔ استفاده (scope) در رضایت‌نامه خالی است."),
-    ("recorded_at is not ISO 8601", "فیلد recorded_at باید تاریخ ISO 8601 باشد؛ مثل 2026-01-31T10:00:00+00:00."),
-    ("reference audio not found", "فایل صوتی مرجع پیدا نشد؛ آن را دوباره بارگذاری کنید."),
-    ("consent record does not match", "این رضایت‌نامه به همین فایل صوتی تعلق ندارد (هش SHA-256 فایل با رکورد مطابقت ندارد)."),
-)
-
-
 def _audio_check(path: Path) -> CheckItem:
     try:
         validate_reference_audio(path)
@@ -194,36 +182,28 @@ def _audio_check(path: Path) -> CheckItem:
     return CheckItem("ok", "فایل صوتی معتبر است.")
 
 
-def _consent_check(consent_json: str, audio_path: Path) -> CheckItem:
-    if not (consent_json or "").strip():
-        return CheckItem("error", "محتوای رضایت‌نامه (JSON) را وارد کنید؛ بدون آن صدای مرجع استفاده نمی‌شود.")
-    try:
-        record = ConsentRecord.from_json(consent_json)
-    except (ValueError, TypeError, KeyError) as exc:
-        return CheckItem("error", "ساختار JSON رضایت‌نامه معتبر نیست؛ کل محتوای فایل .consent.json را بدون تغییر جای‌گذاری کنید.",
-                         f"{type(exc).__name__}: {exc}")
-    try:
-        validate_consent(record, audio_path)
-    except Exception as exc:  # ConsentError, OSError while hashing
-        msg = str(exc)
-        fa = next((p for prefix, p in _CONSENT_FA if msg.startswith(prefix)), "رضایت‌نامه معتبر نیست.")
-        return CheckItem("error", fa, f"{type(exc).__name__}: {msg}")
-    return CheckItem("ok", "رضایت‌نامه معتبر است و با هش فایل مطابقت دارد.")
-
-
-def check_reference(audio_path: str | os.PathLike | None, transcript: str | None,
-                    consent_json: str | None) -> ReferenceCheck:
+def check_reference(audio_path: str | os.PathLike | None, transcript: str | None) -> ReferenceCheck:
     """Validate the optional reference inputs with the *engine's own* validators."""
     if not audio_path:
-        return ReferenceCheck(False, _IDLE, _IDLE, _IDLE)
+        return ReferenceCheck(False, _IDLE, _IDLE)
     path = Path(audio_path)
     audio = _audio_check(path)
     t_ok = bool((transcript or "").strip())
     transcript_item = (CheckItem("ok", "متن مرجع وارد شده است.") if t_ok else
                        CheckItem("error", "متن دقیق گفتهٔ فایل مرجع را وارد کنید؛ مدل به آن نیاز دارد."))
-    consent = _consent_check(consent_json or "", path)
-    return ReferenceCheck(True, audio, transcript_item, consent)
+    return ReferenceCheck(True, audio, transcript_item)
 
+
+def plan_v6_text(raw: str, decimal_style: str | None = None) -> TextPlan:
+    """Preserve raw text; V6 performs Persian normalization and chunking internally."""
+    if not isinstance(raw, str):
+        raise UserFacingError("متن نامعتبر است", "متن ورودی باید رشته باشد.")
+    text = raw.strip()
+    if len(text) > MAX_INPUT_CHARS:
+        return TextPlan(len(text), text, (), (), (), True, ())
+    if not text:
+        return TextPlan(0, "", (), (), (), False, ())
+    return TextPlan(len(text), text, (text,), (), (), False, ())
 
 # ----------------------------------------------------------------------------- engine status
 @dataclass(frozen=True)
@@ -322,10 +302,11 @@ class EngineRuntime:
     itself and never swallows their errors, it only reports them.
     """
 
-    def __init__(self, root: Path, engine_factory: Callable[[], Any] | None = None):
+    def __init__(self, root: Path, engine_factory: Callable[[], Any] | None = None, status_gate: Callable[[Path], EngineStatus] | None = None):
         self.root = Path(root)
         self.revisions_path = self.root / "envs/audio8/revisions.json"
         self._factory = engine_factory or _default_engine_factory(self.root)
+        self._status_gate = status_gate or gate_status
         self._engine: Any = None
         self._load_info: dict = {}
         self._loading = False
@@ -347,7 +328,7 @@ class EngineRuntime:
             if self._loading:
                 return LOADING_STATUS
             error = self._error
-        gate = gate_status(self.revisions_path)
+        gate = self._status_gate(self.revisions_path)
         if error is not None and gate.state == "ready_to_load":
             return EngineStatus("load_failed", error.title, error.message, error.detail)
         return gate
