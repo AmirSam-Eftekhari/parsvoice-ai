@@ -300,6 +300,5 @@ See [PROJECT_STATUS.md](PROJECT_STATUS.md) for additional information.
 
 **ParsVoice AI**
 
-An unfinished, local-first research project for Persian speech generation.
 
 </div>
